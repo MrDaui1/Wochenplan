@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Wochenplan">
+  <meta name="theme-color" content="#C1440E">
+  <title>Unser Wochenplan</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    body { margin: 0; padding: 0; background: #FAF6EF; }
+    #root { min-height: 100vh; }
+    /* iOS safe area */
+    .mp { padding-bottom: max(60px, env(safe-area-inset-bottom)); }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+const { useState, useEffect } = React;
+
+const DAYS = [
+  { key: "mon", label: "Montag",     defaultFamily: false },
+  { key: "tue", label: "Dienstag",   defaultFamily: false },
+  { key: "wed", label: "Mittwoch",   defaultFamily: false },
+  { key: "thu", label: "Donnerstag", defaultFamily: false },
+  { key: "fri", label: "Freitag",    defaultFamily: false },
+  { key: "sat", label: "Samstag",    defaultFamily: true  },
+  { key: "sun", label: "Sonntag",    defaultFamily: true  },
+];
+const DEFAULT_MODES = Object.fromEntries(DAYS.map((d) => [d.key, d.defaultFamily]));
+
+const DEFAULT_ADULT = [
+  { meal: "Lachs mit Zitronen-Butter & Couscous", description: "Gebratener Lachsfilet auf fluffigem Couscous mit frischer Zitronenbutter.", ingredients: ["300g Lachs", "150g Couscous", "50g Butter", "1 Zitrone", "Petersilie", "2 Knoblauchzehen"], steps: ["Couscous mit kochender Brühe übergießen, 5 Min. quellen lassen, mit Gabel auflockern.", "Lachs salzen und pfeffern, in Butter bei mittlerer Hitze je 3–4 Min. pro Seite braten.", "Butter mit Zitronensaft und Knoblauch aufschäumen, Petersilie einrühren.", "Couscous anrichten, Lachs darauflegen und mit Zitronenbutter beträufeln."] },
+  { meal: "Hähnchenbrust mit Polenta & Ratatouille", description: "Saftige Hähnchenbrustfilets auf cremiger Polenta mit provenzalischem Gemüse.", ingredients: ["400g Hähnchenbrustfilet", "150g Polenta", "1 Zucchini", "1 Aubergine", "400g Tomaten", "Thymian"], steps: ["Zucchini, Aubergine und Tomaten würfeln, mit Thymian und Olivenöl 20 Min. im Ofen schmoren (200 °C).", "Polenta nach Packungsanleitung mit Brühe kochen, Butter und Parmesan einrühren.", "Hähnchen würzen, in der Pfanne 5 Min. pro Seite goldbraun braten.", "Polenta anrichten, Ratatouille daneben, Hähnchen obenauf."] },
+  { meal: "Rindergulasch mit Semmelknödel", description: "Klassisches Gulasch aus der Schulter, langsam geschmort mit Paprika.", ingredients: ["600g Rindfleisch", "3 Zwiebeln", "2 EL Paprikapulver", "4 Semmelknödel", "2 Karotten", "Lorbeer"], steps: ["Rindfleisch in Würfel schneiden, Zwiebeln glasig andünsten, Fleisch scharf anbraten.", "Paprikapulver einrühren, mit Brühe ablöschen, Karotten und Lorbeer zugeben.", "90 Min. bei niedriger Hitze schmoren bis das Fleisch zart ist.", "Semmelknödel nach Rezept formen und in Salzwasser 20 Min. ziehen lassen.", "Gulasch abschmecken, mit Knödeln servieren."] },
+  { meal: "Pasta Carbonara", description: "Römische Carbonara mit knusprigem Speck und samtiger Eigelb-Sauce.", ingredients: ["200g Spaghetti", "150g Guanciale", "4 Eigelb", "80g Pecorino", "Schwarzer Pfeffer"], steps: ["Spaghetti al dente kochen, etwas Kochwasser aufheben.", "Guanciale in Würfel schneiden und knusprig ausbraten.", "Eigelb mit geriebenem Pecorino und viel Pfeffer verrühren.", "Heiße Nudeln mit Speck zur Eigelb-Mischung geben, Kochwasser schluckweise einrühren bis die Sauce cremig ist. Nicht erhitzen!"] },
+  { meal: "Thai-Curry mit Garnelen & Jasminreis", description: "Aromatisches rotes Curry mit Garnelen und Kokosmilch.", ingredients: ["400g Garnelen", "400ml Kokosmilch", "2 EL Rote Currypaste", "150g Jasminreis", "Kaffirlimettenblätter", "Basilikum"], steps: ["Jasminreis waschen und kochen.", "Currypaste in etwas Öl 1 Min. anrösten, Kokosmilch und Limettenblätter zugeben.", "Garnelen zugeben, 3–4 Min. garen bis sie rosa sind.", "Mit Fischsauce abschmecken, Basilikum einrühren und mit Reis servieren."] },
+  { meal: "Entenbrust mit Kartoffelgratin", description: "Knusprige Entenbrust mit cremigem Gratin dauphinois.", ingredients: ["2 Entenbrust", "600g Kartoffeln", "200ml Sahne", "3 Knoblauchzehen", "100g Gruyère", "Thymian"], steps: ["Kartoffeln dünn hobeln, mit Sahne, Knoblauch und Thymian schichten, Gruyère obendrauf. 50 Min. bei 180 °C backen.", "Entenbrust hautseitig einschneiden, in kalter Pfanne bei mittlerer Hitze 8 Min. braten bis die Haut knusprig ist.", "Wenden, 4 Min. fertig braten, 5 Min. ruhen lassen.", "Aufschneiden und mit Gratin servieren."] },
+  { meal: "Quinoa-Bowl mit Hähnchen & Avocado", description: "Leichte Bowl mit gebratenem Hähnchen, Quinoa und frischer Avocado.", ingredients: ["150g Quinoa", "300g Hähnchenbrustfilet", "1 Avocado", "150g Kirschtomaten", "100g Spinat", "1 Limette"], steps: ["Quinoa gründlich waschen, in doppelter Menge Wasser 15 Min. köcheln.", "Hähnchen würzen und in Öl goldbraun braten, in Streifen schneiden.", "Avocado und Tomaten würfeln, Spinat waschen.", "Bowl aufbauen: Quinoa als Basis, Hähnchen, Avocado, Tomaten, Spinat anrichten. Mit Limettensaft beträufeln."] },
+  { meal: "Lammkoteletts mit Taboulé", description: "Gegrillte Lammkoteletts mit frischem Bulgur-Taboulé.", ingredients: ["4 Lammkoteletts", "150g Bulgur", "1 Bund Petersilie", "Minze", "2 Tomaten", "1 Zitrone"], steps: ["Bulgur mit kochender Brühe übergießen, 10 Min. quellen, abkühlen lassen.", "Petersilie und Minze fein hacken, Tomaten würfeln, mit Bulgur, Zitronensaft und Olivenöl mischen.", "Lammkoteletts mit Knoblauch und Rosmarin würzen, je 3 Min. pro Seite scharf grillen.", "Mit Taboulé und Zitronenspalten anrichten."] },
+  { meal: "Schweinefilet mit Pilzrahmsauce & Nudeln", description: "Zartes Schweinefilet in cremiger Pilzsauce auf Tagliatelle.", ingredients: ["400g Schweinefilet", "250g Champignons", "200ml Sahne", "200g Tagliatelle", "2 Schalotten", "Thymian"], steps: ["Schweinefilet in Medaillons schneiden, würzen und scharf anbraten, beiseitelegen.", "Schalotten und Champignons im Bratfett dünsten, mit Weißwein ablöschen.", "Sahne und Thymian zugeben, 5 Min. einkochen, Fleisch zurückgeben.", "Tagliatelle kochen und mit der Sauce servieren."] },
+  { meal: "Wolfsbarsch mit Safranrisotto", description: "Knuspriger Wolfsbarsch auf cremigem Safranrisotto.", ingredients: ["2 Wolfsbarschfilets", "200g Risottoreis", "1 Prise Safran", "100ml Weißwein", "80g Parmesan", "2 Schalotten"], steps: ["Safran in warmem Wasser auflösen. Schalotten andünsten, Risottoreis zugeben, mit Weißwein ablöschen.", "Heiße Brühe kellenweise zugeben und ständig rühren (18–20 Min.).", "Safranwasser einrühren, Parmesan und Butter unterziehen.", "Wolfsbarsch häutseitig in Öl 4 Min. kross braten, wenden, 2 Min. fertig garen. Auf Risotto anrichten."] },
+  { meal: "Rindersteak mit Süßkartoffelpüree", description: "Saftiges Entrecôte mit Rosmarin-Süßkartoffelpüree.", ingredients: ["400g Entrecôte", "500g Süßkartoffeln", "50g Butter", "Rosmarin", "2 Knoblauchzehen"], steps: ["Süßkartoffeln kochen, stampfen, mit Butter und Salz abschmecken.", "Steak 30 Min. vor dem Braten aus dem Kühlschrank nehmen, würzen.", "Bei hoher Hitze je 2–3 Min. pro Seite scharf anbraten, mit Rosmarin und Knoblauch aromatisieren.", "5 Min. ruhen lassen, aufschneiden und mit Süßkartoffelpüree servieren."] },
+  { meal: "Ramen mit Schweinebauch", description: "Reiche Brühe mit geschmortem Schweinebauch und Ramen-Nudeln.", ingredients: ["400g Schweinebauch", "200g Ramen-Nudeln", "4 EL Sojasauce", "30g Ingwer", "3 Frühlingszwiebeln", "200g Pak Choi"], steps: ["Schweinebauch mit Sojasauce, Sake und Mirin 2 Std. schmoren.", "Brühe mit Ingwer, Knoblauch und Miso würzen, 30 Min. köcheln.", "Ramen-Nudeln kochen, Pak Choi blanchieren.", "Nudeln in Brühe anrichten, Schweinebauch-Scheiben obenauf, mit Frühlingszwiebeln und weichem Ei garnieren."] },
+  { meal: "Linguine alle Vongole", description: "Klassische Venusmuscheln-Pasta mit Weißwein und Knoblauch.", ingredients: ["200g Linguine", "800g Venusmuscheln", "4 Knoblauchzehen", "150ml Weißwein", "1 Bund Petersilie", "1 Chili"], steps: ["Muscheln 1 Std. wässern und schrubben. Alle offenen Muscheln wegwerfen.", "Knoblauch und Chili in Olivenöl andünsten, Muscheln zugeben, Weißwein angießen, Deckel drauf bis alle offen sind.", "Geschlossene Muscheln entfernen. Linguine al dente kochen.", "Nudeln mit Muscheln und Kochwasser schwenken, Petersilie drüber."] },
+  { meal: "Hähnchen-Tajine mit Couscous", description: "Marokkanisches Schmorgericht mit Oliven und Salzzitronen.", ingredients: ["600g Hähnchenteile", "150g Couscous", "80g Oliven", "1 Salzzitrone", "Koriander", "2 TL Ras el Hanout"], steps: ["Hähnchen mit Ras el Hanout einreiben und anbraten.", "Mit Brühe, Salzzitrone und Oliven 45 Min. schmoren.", "Couscous in kochender Brühe 5 Min. quellen lassen.", "Tajine mit frischem Koriander bestreuen und mit Couscous servieren."] },
+  { meal: "Gnocchi mit Salbei-Butter & Pancetta", description: "Kartoffelgnocchi in brauner Butter mit knusprigem Pancetta.", ingredients: ["500g Gnocchi", "10 Salbeiblätter", "60g Butter", "100g Pancetta", "60g Parmesan"], steps: ["Pancetta in Scheiben knusprig ausbraten, beiseitelegen.", "Butter in derselben Pfanne aufschäumen, Salbeiblätter zugeben bis sie knusprig sind.", "Gnocchi in Salzwasser kochen, sobald sie aufschwimmen abschöpfen.", "Gnocchi direkt in die Salbeibutter geben, schwenken. Mit Pancetta und Parmesan servieren."] },
+  { meal: "Forelle Müllerin mit Mandelkartoffeln", description: "Klassische Forelle in Zitronenbutter mit gedünsteten Mandeln.", ingredients: ["2 Forellen", "50g Mandeln", "60g Butter", "1 Zitrone", "400g Drillinge", "Petersilie"], steps: ["Drillinge in Salzwasser gar kochen.", "Forelle innen salzen, in Mehl wenden und in Butter je 4–5 Min. braten.", "Mandeln in brauner Butter goldgelb rösten, Zitronensaft zugeben.", "Forelle mit Mandelbutter übergießen und mit Petersilienkartoffeln servieren."] },
+  { meal: "Linseneintopf mit Kasseler", description: "Herzhafter Eintopf aus Berglinsen mit geräuchertem Kasseler.", ingredients: ["300g Linsen", "400g Kasseler", "2 Karotten", "1 Stange Sellerie", "Lorbeer", "2 EL Essig"], steps: ["Linsen mit Lorbeer 30 Min. vorkochen.", "Kasseler, Karotten und Sellerie würfeln und zugeben, 20 Min. weiterkochen.", "Mit Essig, Salz und Pfeffer abschmecken.", "Kasseler aus dem Eintopf nehmen, aufschneiden und mit dem Eintopf servieren."] },
+  { meal: "Ossobuco mit Polenta", description: "Geschmorte Kalbshaxe auf cremiger Polenta mit Gremolata.", ingredients: ["2 Kalbshaxen", "150g Polenta", "150ml Weißwein", "400g Tomaten", "1 Zitrone", "Petersilie"], steps: ["Kalbshaxen mehlen, von allen Seiten anbraten.", "Mit Weißwein ablöschen, Tomaten und Gemüse zugeben, 1,5 Std. schmoren.", "Gremolata aus Zitronenschale, Knoblauch und Petersilie mischen.", "Polenta kochen und cremig rühren. Haxe auf Polenta anrichten, Gremolata darüber."] },
+  { meal: "Flammkuchen mit Speck & Crème fraîche", description: "Knuspriger elsässischer Flammkuchen mit Räucherspeck.", ingredients: ["1 Flammkuchenteig", "150g Crème fraîche", "120g Räucherspeck", "2 Zwiebeln", "Schnittlauch"], steps: ["Backofen auf 250 °C vorheizen.", "Teig dünn ausrollen, Crème fraîche dünn aufstreichen.", "Speck und Zwiebeln gleichmäßig verteilen.", "10–12 Min. backen bis der Rand knusprig ist. Mit Schnittlauch bestreuen."] },
+  { meal: "Paella mit Meeresfrüchten", description: "Spanische Paella mit Garnelen, Muscheln und saftigem Sofrito.", ingredients: ["300g Paellareis", "300g Garnelen", "500g Muscheln", "400g Tomaten", "1 Prise Safran", "2 Paprika"], steps: ["Safran in Brühe auflösen. Tomaten und Paprika für Sofrito 10 Min. andünsten.", "Reis zugeben und 2 Min. rösten, mit Brühe aufgießen. 10 Min. köcheln, nicht rühren.", "Meeresfrüchte auf dem Reis verteilen, weitere 10 Min. garen bis der Reis trocken ist.", "5 Min. ruhen lassen, direkt aus der Pfanne servieren."] },
+  { meal: "Pulled Pork mit Brioche & Coleslaw", description: "Langsam geschmortes Schweinefleisch auf toastigem Brioche mit Krautsalat.", ingredients: ["1kg Schweineschulter", "4 Brioche-Brötchen", "400g Weißkohl", "100ml BBQ-Sauce", "3 EL Apfelessig", "2 TL Paprikapulver"], steps: ["Schweineschulter mit Gewürzmischung einreiben, über Nacht im Ofen bei 120 °C 8 Std. garen.", "Fleisch mit zwei Gabeln zupfen, mit BBQ-Sauce vermengen.", "Weißkohl fein hobeln, mit Apfelessig, Zucker und Salz marinieren.", "Brioche toasten, Pulled Pork auflegen, Coleslaw dazu."] },
+  { meal: "Beef Bourguignon mit Kartoffelpüree", description: "Klassisches französisches Schmorgericht mit Rotwein und Speck.", ingredients: ["600g Rindfleisch", "400ml Rotwein", "250g Champignons", "120g Speck", "500g Kartoffeln", "50g Butter"], steps: ["Rindfleisch in Würfel schneiden, anbraten, beiseitelegen.", "Speck, Zwiebeln und Pilze andünsten, Fleisch zurückgeben, mit Rotwein und Brühe aufgießen.", "2 Std. bei 160 °C im Ofen schmoren.", "Kartoffeln stampfen und mit Butter und Sahne cremig machen. Mit Bourguignon servieren."] },
+  { meal: "Saltimbocca alla Romana", description: "Kalbsschnitzel mit Salbei und Parmaschinken auf Gnocchi.", ingredients: ["4 Kalbsschnitzel", "4 Scheiben Parmaschinken", "8 Salbeiblätter", "100ml Weißwein", "50g Butter", "400g Gnocchi"], steps: ["Kalbsschnitzel plattieren, mit Salbeiblatt belegen und Parmaschinken umwickeln.", "In Butter mit der Schinkenseite zuerst 2 Min. braten, wenden, 1 Min. fertig garen.", "Mit Weißwein ablöschen, kurz einkochen.", "Gnocchi kochen und als Beilage servieren."] },
+  { meal: "Shakshuka mit Feta & Brot", description: "Nordafrikanisches Eier-Gericht in würziger Tomatensauce.", ingredients: ["4 Eier", "400g Tomaten", "2 Paprika", "100g Feta", "1 TL Kreuzkümmel", "2 Scheiben Brot"], steps: ["Paprika und Zwiebeln in Olivenöl andünsten, Tomaten und Gewürze zugeben.", "10 Min. einköcheln bis die Sauce dick ist.", "Mulden formen, Eier hineingeben, Deckel drauf, 5–7 Min. stocken lassen.", "Feta darüberkrümeln, mit frischem Brot servieren."] },
+  { meal: "Pad Thai mit Garnelen", description: "Klassische Thai-Reisnudeln mit Garnelen, Erdnüssen und Tamarinde.", ingredients: ["200g Reisnudeln", "300g Garnelen", "50g Erdnüsse", "2 EL Tamarinde", "2 EL Fischsauce", "2 Eier"], steps: ["Reisnudeln 10 Min. einweichen.", "Garnelen scharf anbraten, beiseitelegen, Ei daneben aufschlagen und scrambled braten.", "Nudeln zugeben, Tamarinde, Fischsauce und Zucker einrühren.", "Garnelen zurückgeben, mit Erdnüssen und Limette servieren."] },
+  { meal: "Hähnchenspieße mit Tzatziki & Pita", description: "Marinierte Hähnchenspieße vom Grill mit griechischem Tzatziki.", ingredients: ["400g Hähnchenbrustfilet", "200g Joghurt", "1 Gurke", "3 Knoblauchzehen", "2 Pita-Brote", "1 Zitrone"], steps: ["Hähnchen würfeln, mit Joghurt, Zitrone und Oregano 1 Std. marinieren.", "Auf Spieße stecken, 10–12 Min. bei mittlerer Hitze grillen.", "Gurke reiben, ausdrücken, mit Joghurt, Knoblauch und Dill zum Tzatziki mischen.", "Pita erwärmen und mit Spießen und Tzatziki servieren."] },
+  { meal: "Boeuf Stroganoff mit Tagliatelle", description: "Zartes Rindfleisch in cremiger Senf-Pilzsauce auf breiten Nudeln.", ingredients: ["400g Rinderfilet", "250g Champignons", "150ml Sahne", "1 EL Senf", "200g Tagliatelle", "1 TL Paprika"], steps: ["Rinderfilet in Streifen schneiden, scharf anbraten, beiseitelegen.", "Champignons und Zwiebeln anbraten, mit Brühe ablöschen.", "Sahne und Senf einrühren, 5 Min. köcheln, Fleisch zurückgeben.", "Tagliatelle kochen und mit Stroganoff servieren."] },
+  { meal: "Sauerbraten mit Rotkohl & Klößen", description: "Rheinischer Sauerbraten mit Rosinen-Sauce, Rotkohl und Kartoffelklößen.", ingredients: ["800g Rinderbraten", "500g Rotkohl", "4 Kartoffelklöße", "50g Rosinen", "Lorbeer", "100ml Rotweinessig"], steps: ["Braten 3 Tage in Essigmarinade einlegen, dann anbraten und 2 Std. schmoren.", "Rotkohl mit Apfel, Rotwein und Gewürzen 45 Min. dünsten.", "Klöße aus Kartoffelteig formen, in Salzwasser 20 Min. ziehen lassen.", "Bratensauce mit Rosinen und Lebkuchen binden. Alles zusammen anrichten."] },
+  { meal: "Kalbsbäckchen mit Selleriepüree", description: "Geschmorte Kalbsbäckchen auf samtigem Selleriepüree.", ingredients: ["4 Kalbsbäckchen", "400g Knollensellerie", "200ml Rotwein", "50g Butter", "2 Karotten", "Thymian"], steps: ["Kalbsbäckchen würzen, von allen Seiten anbraten.", "Mit Rotwein ablöschen, Gemüse und Kräuter zugeben, 2,5 Std. bei 160 °C schmoren.", "Sellerie kochen, mit Butter und Sahne fein pürieren.", "Backen anrichten, Sauce durch Sieb gießen, mit Selleriepüree servieren."] },
+  { meal: "Moules Marinières mit Baguette", description: "Miesmuscheln in Weißwein-Sahne-Sauce mit knusprigem Baguette.", ingredients: ["1kg Miesmuscheln", "200ml Weißwein", "3 Schalotten", "100ml Sahne", "Petersilie", "1 Baguette"], steps: ["Muscheln schrubben, offene Muscheln wegwerfen.", "Schalotten andünsten, Weißwein zugeben, Muscheln einlegen, Deckel drauf, 5 Min. dämpfen.", "Geschlossene Muscheln entfernen. Sahne einrühren, aufkochen.", "Mit gehackter Petersilie und frischem Baguette servieren."] },
+  { meal: "Bibimbap mit Rinderhack", description: "Koreanische Reisschüssel mit Gemüse, Hackfleisch und Gochujang.", ingredients: ["150g Jasminreis", "300g Rinderhack", "1 Zucchini", "2 Karotten", "2 EL Gochujang", "2 Eier"], steps: ["Reis kochen. Hack mit Sojasauce und Sesamöl anbraten.", "Karotten und Zucchini separat in Sesamöl anbraten.", "Spiegelei braten.", "Reis in Schüssel geben, Gemüse und Hack strahlenförmig anrichten, Ei obendrauf, Gochujang in die Mitte."] },
+  { meal: "Schweinebauch mit Kimchi & Reis", description: "Knuspriger Schweinebauch mit fermentiertem Kimchi auf Jasminreis.", ingredients: ["500g Schweinebauch", "150g Jasminreis", "200g Kimchi", "3 EL Sojasauce", "1 EL Sesamöl", "3 Frühlingszwiebeln"], steps: ["Schweinebauch 1 Std. bei 160 °C im Ofen garen, dann bei 220 °C 15 Min. kross braten.", "Reis kochen.", "Kimchi kurz in Sesamöl anbraten.", "Schweinebauch aufschneiden, mit Reis und Kimchi anrichten, Frühlingszwiebeln drüber."] },
+  { meal: "Gambas al Ajillo mit Brot", description: "Spanische Knoblauch-Garnelen in Olivenöl mit Chili und Weißbrot.", ingredients: ["400g Garnelen", "6 Knoblauchzehen", "80ml Olivenöl", "1 Chili", "4 Scheiben Weißbrot", "Petersilie"], steps: ["Reichlich Olivenöl in einer Pfanne erwärmen, Knoblauchscheiben und Chili zugeben.", "Garnelen zugeben, bei mittlerer Hitze 2–3 Min. garen bis sie rosa sind.", "Mit Salz und Petersilie abschmecken.", "Direkt in der heißen Pfanne servieren, Brot zum Tunken dazu."] },
+  { meal: "Forellen-Ceviche mit Avocado", description: "Frische Forelle in Limettenmarinade mit Avocado und Koriander.", ingredients: ["300g Forellenfilet", "1 Avocado", "3 Limetten", "1 Rote Zwiebel", "Koriander", "1 Chili"], steps: ["Forellenfilet in kleine Würfel schneiden, mit Limettensaft 15 Min. marinieren.", "Avocado und Zwiebel würfeln, Koriander und Chili hacken.", "Alles vorsichtig vermengen, mit Salz abschmecken.", "Auf gekühlten Tellern mit Tortilla-Chips servieren."] },
+  { meal: "Lamm-Tagine mit Mandeln & Datteln", description: "Marokkanisches Lammragout mit Mandeln, Datteln und Safran.", ingredients: ["600g Lammschulter", "60g Mandeln", "80g Datteln", "1 Prise Safran", "1 TL Zimt", "150g Couscous"], steps: ["Lammfleisch würfeln, mit Zwiebeln, Safran, Zimt und Ingwer anbraten.", "Mit Brühe aufgießen, 1 Std. schmoren.", "Mandeln und Datteln zugeben, weitere 15 Min. köcheln.", "Couscous quellen lassen und mit der Tagine servieren."] },
+  { meal: "Spargel mit Sauce Hollandaise & Lachs", description: "Weißer Spargel mit klassischer Sauce Hollandaise und geräuchertem Lachs.", ingredients: ["800g Weißer Spargel", "200g Räucherlachs", "3 Eigelb", "150g Butter", "500g Salzkartoffeln", "1 Zitrone"], steps: ["Spargel schälen, in Salzwasser mit Butter und Zucker 15–18 Min. kochen.", "Eigelb über dem Wasserbad aufschlagen, geklärte Butter einlaufen lassen, mit Zitrone würzen.", "Kartoffeln in Salzwasser garen.", "Spargel, Räucherlachs und Kartoffeln anrichten, Hollandaise darüber."] },
+  { meal: "Jakobsmuscheln mit Erbsenpüree", description: "Gebratene Jakobsmuscheln auf samtigem Erbsenpüree mit Minze.", ingredients: ["8 Jakobsmuscheln", "300g Erbsen", "Minze", "40g Butter", "1 Zitrone", "2 EL Olivenöl"], steps: ["Erbsen in Brühe weichkochen, mit Minze und Butter fein pürieren.", "Jakobsmuscheln trocken tupfen, salzen.", "In sehr heißer Pfanne je 1 Min. pro Seite goldbraun braten.", "Erbsenpüree anrichten, Muscheln obendrauf, mit Zitronenöl beträufeln."] },
+  { meal: "Geschmorte Ochsenschwanz-Pappardelle", description: "Reiche Ochsenschwanz-Sauce auf breiten Pappardelle-Nudeln.", ingredients: ["1kg Ochsenschwanz", "200g Pappardelle", "300ml Rotwein", "400g Tomaten", "2 Stangen Sellerie", "80g Parmesan"], steps: ["Ochsenschwanzstücke anbraten, Gemüse anschwitzen, mit Rotwein ablöschen.", "Tomaten und Brühe zugeben, 3 Std. bei 160 °C schmoren.", "Fleisch vom Knochen lösen, Sauce einkochen.", "Pappardelle kochen und mit der Ragout-Sauce vermischen. Parmesan darüber."] },
+  { meal: "Vitello Tonnato", description: "Italienischer Klassiker: zartes Kalbfleisch mit Thunfisch-Kapern-Sauce.", ingredients: ["500g Kalbstafelspitz", "150g Thunfisch", "30g Kapern", "100g Mayonnaise", "4 Sardellen", "1 Zitrone"], steps: ["Kalbfleisch mit Gemüse und Lorbeer in Brühe 1 Std. gar kochen, abkühlen lassen.", "Thunfisch, Kapern, Sardellen, Mayonnaise und Zitrone zu einer Sauce mixen.", "Kalbfleisch dünn aufschneiden.", "Auf einem Teller anrichten, Thunfischsauce darüber, mit Kapern garnieren."] },
+  { meal: "Hähnchen Tikka Masala mit Naan", description: "Indisches Hähnchencurry in cremiger Tomatensauce mit frischem Naan.", ingredients: ["400g Hähnchenbrustfilet", "400g Tomaten", "150g Joghurt", "2 TL Garam Masala", "200ml Kokosmilch", "2 Naan-Brote"], steps: ["Hähnchen in Joghurt und Gewürzen marinieren, in der Pfanne anbraten.", "Tomaten, Garam Masala und Kokosmilch zu einer Sauce kochen.", "Hähnchen zur Sauce geben, 15 Min. köcheln.", "Mit frischem Naan servieren."] },
+  { meal: "Nordafrikanisches Hähnchen mit Harissa", description: "Würziges Hähnchengericht mit Harissa und Couscous.", ingredients: ["600g Hähnchenteile", "2 EL Harissa", "150g Couscous", "Koriander", "1 Zitrone", "400g Kichererbsen"], steps: ["Hähnchen mit Harissa einreiben und 1 Std. marinieren.", "Mit Kichererbsen und Brühe 40 Min. schmoren.", "Couscous quellen lassen.", "Mit frischem Koriander und Zitronenspalten servieren."] },
+  { meal: "Spiegelei-Ramen mit Miso-Brühe", description: "Herzhafte Miso-Brühe mit weichen Eiern, Nori und Shiitake.", ingredients: ["200g Ramen-Nudeln", "3 EL Miso-Paste", "4 Eier", "150g Shiitake", "4 Nori-Blätter", "3 Frühlingszwiebeln"], steps: ["Eier 7 Min. kochen, abschrecken, schälen und halbieren.", "Shiitake in Brühe 10 Min. köcheln, Miso einrühren.", "Ramen-Nudeln kochen.", "Nudeln in Schüsseln, Brühe drüber, Eier, Nori und Frühlingszwiebeln anrichten."] },
+  { meal: "Risotto ai Funghi Porcini", description: "Cremiges Steinpilzrisotto mit Parmesan und frischem Thymian.", ingredients: ["200g Risottoreis", "30g Steinpilze", "80g Parmesan", "100ml Weißwein", "40g Butter", "3 Schalotten"], steps: ["Getrocknete Steinpilze in warmem Wasser einweichen, Einweichwasser aufheben.", "Schalotten andünsten, Reis zugeben, mit Weißwein ablöschen.", "Brühe und Pilzwasser kellenweise einrühren (18 Min.).", "Frische Pilze anbraten, Parmesan und kalte Butter ins Risotto einarbeiten."] },
+  { meal: "Carne Asada Tacos", description: "Mexikanische Rindfleisch-Tacos mit frischer Salsa und Guacamole.", ingredients: ["400g Rinderflank Steak", "4 Tortillas", "3 Tomaten", "2 Avocados", "Koriander", "2 Limetten"], steps: ["Steak mit Limette, Knoblauch und Kreuzkümmel marinieren, scharf grillen.", "5 Min. ruhen lassen, quer zur Faser in dünne Streifen schneiden.", "Tomaten-Salsa und Guacamole frisch zubereiten.", "Tortillas erwärmen, mit Fleisch, Salsa und Guacamole befüllen."] },
+  { meal: "Sushi-Bowl mit Lachs & Mango", description: "Einfache Sushi-Bowl mit Sashimi-Lachs, Mango und Sushi-Reis.", ingredients: ["300g Lachs", "200g Sushi-Reis", "1 Mango", "1 Gurke", "1 Avocado", "1 EL Sesamöl"], steps: ["Sushi-Reis kochen und mit Reisessig, Zucker und Salz würzen.", "Lachs in Scheiben schneiden, Mango, Gurke und Avocado würfeln.", "Reis in Schüsseln, Zutaten fächerförmig anordnen.", "Mit Sojasoße, Sesamöl und Sesam beträufeln."] },
+  { meal: "Griechisches Lammgyros mit Tzatziki", description: "Mariniertes Lammfleisch mit Joghurtsauce und Fladenbrot.", ingredients: ["500g Lammhüfte", "200g Joghurt", "1 Gurke", "2 Fladenbrote", "Oregano", "1 Zitrone"], steps: ["Lammfleisch in Streifen schneiden, mit Olivenöl, Oregano und Zitrone marinieren.", "In der Pfanne scharf anbraten.", "Gurke reiben, Wasser ausdrücken, mit Joghurt und Knoblauch verrühren.", "Fladenbrot erwärmen und mit Fleisch, Tzatziki und Salat belegen."] },
+  { meal: "Kräuteromelett mit Ziegenkäse", description: "Luftiges Kräuteromelett gefüllt mit cremigem Ziegenkäse und Walnüssen.", ingredients: ["4 Eier", "100g Ziegenkäse", "Kräuter", "40g Walnüsse", "20g Butter", "100g Salat"], steps: ["Eier mit Kräutern, Salz und Pfeffer verquirlen.", "Butter in einer Pfanne aufschäumen, Eimasse zugeben.", "Wenn die Unterseite fest ist, Ziegenkäse und Walnüsse auf eine Hälfte geben, zusammenklappen.", "Mit frischem Salat servieren."] },
+  { meal: "Coq au Vin mit Baguette", description: "Hähnchen im Rotwein geschmort mit Champignons und Perlzwiebeln.", ingredients: ["600g Hähnchenteile", "300ml Rotwein", "250g Champignons", "150g Perlzwiebeln", "100g Speck", "1 Baguette"], steps: ["Speck und Hähnchen anbraten, beiseitelegen.", "Pilze und Perlzwiebeln andünsten, mit Rotwein ablöschen.", "Hähnchen zurückgeben, 45 Min. bei 160 °C schmoren.", "Mit frischem Baguette servieren."] },
+  { meal: "Teriyaki-Lachs mit Edamame & Reis", description: "Glasierter Teriyaki-Lachs auf Reis mit knackigen Edamame.", ingredients: ["400g Lachs", "4 EL Teriyaki-Sauce", "150g Jasminreis", "150g Edamame", "Sesam", "2 Frühlingszwiebeln"], steps: ["Jasminreis kochen. Edamame in Salzwasser blanchieren.", "Lachs mit Teriyaki-Sauce einpinseln, hautseite unten 4 Min. braten.", "Wenden, nochmals mit Sauce einpinseln, 3 Min. fertig garen.", "Reis anrichten, Lachs obendrauf, Edamame daneben, Sesam und Frühlingszwiebeln drüber."] },
+];
+
+const DEFAULT_FAMILY = [
+  { meal: "Fischstäbchen mit Kartoffelpüree & Erbsen", description: "Knusprige Fischstäbchen mit cremigem Kartoffelpüree – ein Kinderliebling.", ingredients: ["12 Fischstäbchen", "600g Kartoffeln", "50g Butter", "100ml Milch", "200g Erbsen", "1 Zitrone"], steps: ["Kartoffeln schälen, kochen und stampfen, Butter und warme Milch einrühren.", "Erbsen in Salzwasser 3 Min. kochen.", "Fischstäbchen nach Packungsanleitung im Ofen knusprig backen.", "Alles separat auf den Teller, Zitronenspalte dazu."] },
+  { meal: "Spaghetti Bolognese", description: "Klassische Hackfleischsauce auf Spaghetti – alle lieben sie.", ingredients: ["500g Hackfleisch", "300g Spaghetti", "400g Tomaten", "2 Karotten", "2 Zwiebeln", "80g Parmesan"], steps: ["Zwiebeln, Karotten und Sellerie fein würfeln und andünsten.", "Hackfleisch zugeben und krümelig braten, Tomaten zugeben.", "30 Min. bei niedriger Hitze köcheln, mit Salz und Zucker abschmecken.", "Spaghetti al dente kochen. Mit Sauce und Parmesan servieren."] },
+  { meal: "Schnitzel mit Pommes & Gurkensalat", description: "Goldbraunes Schnitzel mit selbstgemachten Pommes.", ingredients: ["4 Schweineschnitzel", "600g Kartoffeln", "1 Gurke", "3 EL Essig", "100g Semmelbrösel", "2 Eier"], steps: ["Kartoffeln in Streifen schneiden, bei 200 °C 30 Min. im Ofen braten.", "Schnitzel klopfen, in Mehl, Ei und Semmelbröseln wenden.", "In reichlich Butterschmalz goldbraun braten.", "Gurke hobeln, mit Essig, Öl und Dill marinieren. Alles separat servieren."] },
+  { meal: "Hähnchenbrustfilet mit Reis & Brokkoli", description: "Saftiges Hähnchen, gedämpfter Reis und bissfester Brokkoli – alles separat.", ingredients: ["500g Hähnchenbrustfilet", "200g Reis", "500g Brokkoli", "40g Butter", "1 Zitrone"], steps: ["Reis nach Packungsanleitung kochen.", "Brokkoli in Röschen teilen, in Salzwasser 5 Min. bissfest blanchieren.", "Hähnchen würzen, in Butter je 5 Min. pro Seite braten.", "Alles separat anrichten, mit Butter und Zitrone servieren."] },
+  { meal: "Spinat mit Spiegelei & Kartoffeln", description: "Rahmiger Spinat, Spiegelei und Salzkartoffeln – klassischer Wochensnack.", ingredients: ["500g Spinat", "4 Eier", "600g Kartoffeln", "100ml Sahne", "Muskat", "40g Butter"], steps: ["Kartoffeln kochen.", "Spinat in Butter andünsten, Sahne zugeben, mit Muskat würzen.", "Spiegeleier in Butter braten.", "Alles separat auf den Teller servieren."] },
+  { meal: "Erbsensuppe mit Würstchen", description: "Dicke Erbsensuppe mit Würstchen – wärmt und sättigt.", ingredients: ["400g Erbsen", "4 Würstchen", "2 Karotten", "300g Kartoffeln", "2 Scheiben Brot", "Majoran"], steps: ["Getrocknete Erbsen über Nacht einweichen.", "Mit Karotten, Kartoffeln und Majoran 1 Std. kochen.", "Würstchen zugeben und 10 Min. mitköcheln.", "Mit Salz und Pfeffer abschmecken, mit Brot servieren."] },
+  { meal: "Frikadellen mit Kartoffelsalat", description: "Saftige Frikadellen mit warmem Kartoffelsalat.", ingredients: ["500g Hackfleisch", "700g Kartoffeln", "2 Zwiebeln", "1 EL Senf", "2 Eier", "80g Semmelbrösel"], steps: ["Hack mit Ei, Semmelbröseln, Zwiebeln und Senf vermengen.", "Frikadellen formen und in Öl je 4 Min. pro Seite braten.", "Kartoffeln kochen, in Scheiben schneiden, mit Brühe, Essig und Öl anmachen.", "Warm mit Frikadellen servieren."] },
+  { meal: "Hackbällchen mit Tomatensauce & Penne", description: "Kleine Hackbällchen in Tomatensauce auf Penne – einfach und lecker.", ingredients: ["300g Penne", "400g Hackfleisch", "400g Tomaten", "2 Zwiebeln", "Basilikum", "80g Parmesan"], steps: ["Hackbällchen aus Hack, Ei und Semmelbröseln formen.", "In Öl rundherum anbraten.", "Tomatensauce aus Zwiebeln, Tomaten und Basilikum kochen, Bällchen darin ziehen lassen.", "Penne kochen und mit Sauce und Parmesan servieren."] },
+  { meal: "Lachs mit Basmatireis & Gurkenscheiben", description: "Gebratenes Lachsfilet mit Basmatireis und Gurkenscheiben separat.", ingredients: ["400g Lachs", "200g Basmatireis", "1 Gurke", "1 Zitrone", "40g Butter", "Dill"], steps: ["Basmatireis waschen und kochen.", "Gurke in Scheiben schneiden.", "Lachs würzen und in Butter je 3 Min. pro Seite braten.", "Alles separat anrichten, Dill und Zitrone dazu."] },
+  { meal: "Kaiserschmarrn mit Apfelmus", description: "Fluffiger Kaiserschmarrn mit Puderzucker und hausgemachtem Apfelmus.", ingredients: ["4 Eier", "150g Mehl", "250ml Milch", "3 Äpfel", "3 EL Zucker", "50g Rosinen"], steps: ["Eiweiß steif schlagen. Eigelb, Mehl, Milch und Rosinen verrühren, Eischnee unterheben.", "In Butter braten bis die Unterseite goldbraun ist, wenden.", "In Stücke reißen, mit Zucker karamellisieren.", "Äpfel mit Zucker und Zimt weich kochen. Mit Puderzucker servieren."] },
+  { meal: "Hühnersuppe mit Suppennudeln", description: "Kräftige Hühnerbrühe mit Suppennudeln und Wurzelgemüse.", ingredients: ["1 Huhn", "100g Suppennudeln", "3 Karotten", "2 Stangen Sellerie", "Petersilie", "1 Stange Lauch"], steps: ["Huhn mit Gemüse und Lorbeer 1,5 Std. auskochen.", "Brühe abseihen, Hühnerfleisch zupfen.", "Karotten und Sellerie würfeln, in Brühe gar kochen.", "Nudeln kochen, mit Fleisch und Gemüse in Brühe servieren."] },
+  { meal: "Leberkäse mit Kartoffelpüree & Senf", description: "Bayerischer Leberkäse mit Kartoffelpüree – herzhaft und beliebt.", ingredients: ["4 Scheiben Leberkäse", "700g Kartoffeln", "50g Butter", "100ml Milch", "Senf"], steps: ["Kartoffeln kochen und stampfen, mit Butter und warmer Milch cremig rühren.", "Leberkäse in 1,5 cm dicke Scheiben schneiden.", "In Butter von beiden Seiten goldbraun braten.", "Mit Kartoffelpüree und Senf servieren."] },
+  { meal: "Pfannkuchen mit Apfelfüllung", description: "Dünne Pfannkuchen gefüllt mit Zimt-Apfelkompott.", ingredients: ["200g Mehl", "3 Eier", "300ml Milch", "4 Äpfel", "1 TL Zimt", "3 EL Zucker"], steps: ["Teig aus Mehl, Eiern und Milch rühren, 10 Min. quellen lassen.", "Äpfel schälen, würfeln, mit Zucker und Zimt weich dünsten.", "Dünne Pfannkuchen backen.", "Mit Apfelkompott füllen, einrollen und mit Puderzucker bestreuen."] },
+  { meal: "Hähnchennuggets mit Süßkartoffelpommes", description: "Selbstgemachte Nuggets mit Süßkartoffelpommes aus dem Ofen.", ingredients: ["500g Hähnchenbrustfilet", "600g Süßkartoffeln", "100g Semmelbrösel", "2 Eier", "1 TL Paprika"], steps: ["Süßkartoffeln in Streifen schneiden, mit Olivenöl und Paprika würzen, bei 200 °C 25 Min. backen.", "Hähnchen in Stücke schneiden, in Mehl, Ei und Semmelbröseln wenden.", "Bei 180 °C 15–20 Min. backen bis sie goldbraun sind.", "Mit Ketchup oder Joghurt-Dip servieren."] },
+  { meal: "Grießbrei mit Kirschkompott", description: "Cremiger Grießbrei mit warmer Kirschsauce – schnell und nahrhaft.", ingredients: ["120g Grieß", "800ml Milch", "30g Butter", "400g Kirschen", "4 EL Zucker", "Zimt"], steps: ["Milch aufkochen, Grieß einrieseln lassen, unter Rühren 3 Min. köcheln.", "Butter und eine Prise Salz einrühren.", "Kirschen mit Zucker und Zimt kurz aufkochen.", "Grießbrei in Schüsseln, Kirschkompott darüber."] },
+  { meal: "Kohlrouladen mit Salzkartoffeln", description: "Gefüllte Wirsingblätter in Tomatensoße mit Salzkartoffeln.", ingredients: ["1 Wirsing", "500g Hackfleisch", "500g Kartoffeln", "400g Tomaten", "80g Reis", "2 Zwiebeln"], steps: ["Wirsingblätter blanchieren und ausbreiten.", "Hack mit Reis, Zwiebeln und Gewürzen füllen, Rouladen binden.", "In Öl anbraten, mit Tomaten und Brühe 45 Min. schmoren.", "Salzkartoffeln kochen und separat servieren."] },
+  { meal: "Fischsuppe mit Baguette", description: "Leichte Fischsuppe mit Gemüse und frischem Baguette.", ingredients: ["500g Weißfisch", "400g Kartoffeln", "2 Karotten", "1 Stange Lauch", "1 Baguette", "Dill"], steps: ["Gemüse würfeln und in Brühe 15 Min. kochen.", "Fisch in Stücke schneiden, zugeben und 5 Min. gar ziehen lassen.", "Mit Dill und Zitrone abschmecken.", "Mit frischem Baguette servieren."] },
+  { meal: "Käsesauce-Nudeln mit Schinken", description: "Cremige Käsesauce über Rigatoni mit Kochschinken – Kinder lieben es.", ingredients: ["300g Rigatoni", "150g Käse", "200ml Sahne", "150g Kochschinken", "30g Butter", "Muskat"], steps: ["Rigatoni kochen.", "Butter schmelzen, Sahne zugeben, Käse einrühren bis eine glatte Sauce entsteht.", "Mit Muskat und Salz würzen, Schinken zugeben.", "Nudeln mit Sauce mischen und servieren."] },
+  { meal: "Pizza Margherita", description: "Klassische Pizza mit Tomatensauce, Mozzarella und frischem Basilikum.", ingredients: ["1 Pizzateig", "200g Tomaten", "125g Mozzarella", "Basilikum", "2 EL Olivenöl"], steps: ["Backofen auf 250 °C vorheizen.", "Teig dünn ausrollen, Tomatensauce aufstreichen.", "Mozzarella in Scheiben drauflegen, mit Olivenöl beträufeln.", "10–12 Min. backen, frisches Basilikum drüber."] },
+  { meal: "Tacos mit Hackfleisch & Käse", description: "Knusprige Taco-Schalen mit Hackfleisch, geriebenem Käse und Salat.", ingredients: ["8 Taco-Schalen", "400g Hackfleisch", "100g Käse", "100g Salat", "2 Tomaten", "150g Sauerrahm"], steps: ["Hackfleisch mit Zwiebeln und Taco-Gewürz anbraten.", "Taco-Schalen nach Packungsanleitung im Ofen erwärmen.", "Salat, Tomaten und Käse bereitstellen.", "Taco-Schalen befüllen: Hack, Salat, Käse, Sauerrahm."] },
+  { meal: "Käsespätzle mit Röstzwiebeln", description: "Schwäbische Käsespätzle mit goldbraunen Röstzwiebeln obendrauf.", ingredients: ["500g Spätzle", "200g Bergkäse", "3 Zwiebeln", "60g Butter", "Schnittlauch"], steps: ["Spätzleteig aus Mehl, Eiern und Salz rühren, in kochendes Wasser schaben.", "Zwiebeln in Ringe schneiden und in Butter goldbraun braten.", "Spätzle in Auflaufform schichten, Käse dazwischenlegen, bei 180 °C gratinieren.", "Mit Röstzwiebeln und Schnittlauch toppen."] },
+  { meal: "Milchreis mit Zimt & Zucker", description: "Cremiger Milchreis mit Zimtzucker – ein klassisches Mittagessen für Kinder.", ingredients: ["200g Rundkornreis", "800ml Milch", "3 EL Zucker", "Zimt", "30g Butter"], steps: ["Reis in Milch mit einer Prise Salz und etwas Zucker aufkochen.", "Bei niedrigster Hitze 25–30 Min. köcheln, gelegentlich rühren.", "Butter unterrühren.", "In Schüsseln servieren, mit Zimtzucker bestreuen."] },
+  { meal: "Bratwurst mit Sauerkraut & Kartoffeln", description: "Bayerische Bratwurst mit Sauerkraut und Salzkartoffeln.", ingredients: ["4 Bratwürste", "500g Sauerkraut", "600g Kartoffeln", "Kümmel", "30g Butter"], steps: ["Kartoffeln schälen und in Salzwasser kochen.", "Sauerkraut mit Kümmel und etwas Brühe 15 Min. dünsten.", "Bratwürste in Öl rundum anbraten.", "Alles separat anrichten."] },
+  { meal: "Gebratene Hähnchenkeule mit Ofenkartoffeln", description: "Knusprige Hähnchenkeule mit Gewürzkartoffeln aus dem Ofen.", ingredients: ["4 Hähnchenkeulen", "700g Kartoffeln", "2 TL Paprikapulver", "4 Knoblauchzehen", "3 EL Olivenöl", "Rosmarin"], steps: ["Kartoffeln würfeln, mit Olivenöl, Paprika und Rosmarin mischen, auf Backblech geben.", "Hähnchenkeulen würzen, auf die Kartoffeln legen.", "Bei 200 °C 45–50 Min. backen bis die Haut goldbraun ist.", "Direkt aus dem Ofen servieren."] },
+  { meal: "Nudelauflauf mit Käse", description: "Herzhafter Nudelauflauf mit Schinken, Käse und Béchamel.", ingredients: ["300g Penne", "150g Kochschinken", "150g Käse", "200ml Sahne", "200ml Milch", "30g Butter"], steps: ["Penne kochen. Béchamel aus Butter, Mehl und Milch kochen.", "Nudeln mit Schinken in Auflaufform, Béchamel darüber, Käse obendrauf.", "Bei 180 °C 25 Min. überbacken.", "Kurz abkühlen lassen und servieren."] },
+  { meal: "Kartoffelsuppe mit Würstchen", description: "Sämige Kartoffelsuppe mit Wiener Würstchen – schnell und sättigend.", ingredients: ["700g Kartoffeln", "4 Würstchen", "2 Zwiebeln", "600ml Brühe", "100ml Sahne", "Schnittlauch"], steps: ["Kartoffeln und Zwiebeln würfeln, in Brühe 20 Min. weich kochen.", "Teilweise pürieren für eine cremige Konsistenz.", "Würstchen zugeben und 5 Min. erhitzen.", "Mit Sahne verfeinern und Schnittlauch bestreuen."] },
+  { meal: "Köttbullar mit Kartoffelbrei & Preiselbeeren", description: "Schwedische Hackbällchen mit Kartoffelpüree und Preiselbeerkonfitüre.", ingredients: ["500g Hackfleisch", "700g Kartoffeln", "60g Butter", "100g Preiselbeeren", "100ml Sahne", "1 EL Sojasauce"], steps: ["Hackbällchen aus Hack, Ei und Gewürzen formen.", "In Butter goldbraun braten.", "Sahne und etwas Sojasauce zur Sauce in der Pfanne aufkochen.", "Mit Kartoffelpüree und einem Klecks Preiselbeeren servieren."] },
+  { meal: "Macaroni and Cheese", description: "Cremige amerikanische Käsenudeln mit goldbrauner Kruste.", ingredients: ["300g Macaroni", "200g Cheddar", "400ml Milch", "40g Butter", "40g Mehl", "50g Paniermehl"], steps: ["Macaroni kochen. Béchamel aus Butter, Mehl und Milch zubereiten.", "Cheddar einschmelzen, Nudeln unterheben.", "In Auflaufform füllen, Paniermehl und Käse obendrauf.", "Bei 200 °C 20 Min. backen bis die Oberfläche goldbraun ist."] },
+  { meal: "Gefüllte Paprika mit Hackfleisch & Reis", description: "Bunte Paprikaschoten gefüllt mit Hackfleisch-Reis-Mischung.", ingredients: ["4 Paprikaschoten", "400g Hackfleisch", "100g Reis", "400g Tomaten", "2 Zwiebeln", "100g Käse"], steps: ["Paprika oben kappen, entkernen.", "Hack mit halbgarem Reis, Zwiebeln und Tomaten mischen.", "Paprikaschoten füllen, in Auflaufform stellen, etwas Wasser zugeben.", "Bei 180 °C 40 Min. backen, Käse drauf und nochmals 5 Min. überbacken."] },
+  { meal: "Nudeln mit Pesto & Parmesan", description: "Penne mit frischem Basilikum-Pesto und gehobeltem Parmesan.", ingredients: ["300g Penne", "1 Bund Basilikum", "40g Piniennüsse", "80g Parmesan", "2 Knoblauchzehen", "80ml Olivenöl"], steps: ["Piniennüsse ohne Fett rösten.", "Basilikum, Piniennüsse, Knoblauch, Parmesan und Olivenöl im Mixer zu Pesto mixen.", "Penne al dente kochen, etwas Kochwasser aufheben.", "Nudeln mit Pesto und Kochwasser vermischen, Parmesan drüber."] },
+  { meal: "Quiche Lorraine mit Salat", description: "Herzhafte Speck-Käse-Quiche mit knackigem grünen Salat.", ingredients: ["1 Mürbeteig", "150g Speck", "4 Eier", "200ml Sahne", "150g Gruyère", "100g Salat"], steps: ["Mürbeteig in Form drücken, blind backen (15 Min. bei 180 °C).", "Speck anbraten, auf Teigboden verteilen.", "Eier mit Sahne und Gruyère verrühren, darübergießen.", "30 Min. bei 175 °C backen bis die Masse gestockt ist. Mit Salat servieren."] },
+  { meal: "Knödel mit Pilzrahmsauce", description: "Semmelknödel in cremiger Pilzsauce – klassische Hausmannskost.", ingredients: ["6 Semmelknödel", "400g Champignons", "200ml Sahne", "2 Zwiebeln", "Petersilie", "50g Butter"], steps: ["Semmelknödel aus altbackenem Brot, Milch, Eiern formen, in Salzwasser 20 Min. ziehen lassen.", "Champignons und Zwiebeln in Butter andünsten.", "Mit Weißwein ablöschen, Sahne zugeben, einkochen.", "Knödel anrichten, Pilzsauce drüber, Petersilie garnieren."] },
+  { meal: "Dampfnudeln mit Vanillesauce", description: "Fluffige gedämpfte Hefeklöße mit warmer Vanillesauce.", ingredients: ["500g Hefeteig", "300ml Milch", "50g Butter", "1 Vanilleschote", "3 EL Zucker", "1 TL Salz"], steps: ["Hefeteig kneten, 1 Std. gehen lassen, Kugeln formen.", "In Milch, Butter und Salz bei Deckel 20 Min. dämpfen (nicht aufdecken!).", "Vanillesauce aus Milch, Eigelb, Zucker und Vanille kochen.", "Dampfnudeln mit der goldenen Kruste nach unten anrichten, Sauce dazu."] },
+  { meal: "Hühnergeschnetzeltes mit Reis", description: "Zartes Hähnchenfleisch in heller Rahmsauce auf Langkornreis.", ingredients: ["500g Hähnchenbrustfilet", "200ml Sahne", "250g Champignons", "200g Reis", "2 Zwiebeln", "40g Butter"], steps: ["Hähnchen in Streifen schneiden und anbraten.", "Champignons und Zwiebeln zugeben, kurz mitbraten.", "Mit Brühe ablöschen, Sahne zugeben, 10 Min. einkochen.", "Mit Reis servieren."] },
+  { meal: "Weißwurst mit Brezel & süßem Senf", description: "Bayerische Weißwürste mit lauwarmen Brezeln und süßem Senf.", ingredients: ["4 Weißwürste", "4 Brezeln", "Süßer Senf"], steps: ["Wasser auf 70–80 °C erhitzen (nicht kochen!).", "Weißwürste ins heiße Wasser legen, 10 Min. ziehen lassen.", "Brezeln im Ofen bei 150 °C aufwärmen.", "Würste aus der Haut zuzeln oder aufschneiden, mit Senf und Brezel servieren."] },
+  { meal: "Bauernfrühstück", description: "Rustikales Pfannengericht mit Kartoffeln, Speck, Ei und Zwiebeln.", ingredients: ["700g Kartoffeln", "150g Speck", "4 Eier", "2 Zwiebeln", "Schnittlauch", "40g Butter"], steps: ["Vorgekochte Kartoffeln in Scheiben schneiden.", "Speck und Zwiebeln in Butter anbraten.", "Kartoffelscheiben zugeben und goldbraun braten.", "Eier drübergeben, stocken lassen, mit Schnittlauch servieren."] },
+  { meal: "Gemüsesuppe mit Einlage", description: "Bunte Gemüsesuppe mit Suppennudeln und frischer Petersilie.", ingredients: ["3 Karotten", "400g Kartoffeln", "2 Stangen Sellerie", "1 Stange Lauch", "100g Suppennudeln", "Petersilie"], steps: ["Gemüse schälen und würfeln.", "In Brühe 20 Min. kochen.", "Suppennudeln zugeben, weitere 8 Min. kochen.", "Mit Petersilie und Salz abschmecken."] },
+  { meal: "Pasta e Fagioli", description: "Italienische Bohnen-Nudel-Suppe mit Speck und Parmesan.", ingredients: ["400g Cannellini-Bohnen", "150g Ditalini", "100g Speck", "400g Tomaten", "80g Parmesan", "Rosmarin"], steps: ["Speck und Rosmarin anbraten, Tomaten zugeben.", "Bohnen und Brühe zugeben, 15 Min. köcheln, teilweise pürieren.", "Ditalini direkt in der Suppe garen.", "Mit Parmesan und Olivenöl servieren."] },
+  { meal: "Fischburger mit Remoulade & Pommes", description: "Knuspriger Fischburger mit selbstgemachter Remoulade und Pommes.", ingredients: ["4 Fischfilets", "4 Burgerbrötchen", "100g Remoulade", "600g Kartoffeln", "100g Salat", "1 Zitrone"], steps: ["Pommes frites aus dem Ofen zubereiten (200 °C, 25 Min.).", "Fischfilet würzen, panieren und goldbraun braten.", "Remoulade aus Mayonnaise, Kapern und Dill rühren.", "Brötchen toasten, mit Salat, Fisch und Remoulade belegen."] },
+  { meal: "Flammkuchen mit Schinken für Kinder", description: "Einfacher Flammkuchen mit Crème fraîche, Schinken und Käse.", ingredients: ["1 Flammkuchenteig", "150g Crème fraîche", "150g Kochschinken", "100g Käse", "Schnittlauch"], steps: ["Teig ausrollen, Crème fraîche aufstreichen.", "Schinken und Käse verteilen.", "Bei 240 °C 10 Min. backen bis der Teig kross ist.", "Mit Schnittlauch bestreuen und in Stücke schneiden."] },
+  { meal: "Bananenpfannkuchen mit Honig", description: "Fluffige Pfannkuchen mit Bananenscheiben und einem Schuss Honig.", ingredients: ["150g Mehl", "3 Eier", "250ml Milch", "2 Bananen", "3 EL Honig", "30g Butter"], steps: ["Teig aus Mehl, Eiern, Milch und einer Prise Salz rühren.", "Bananen in Scheiben schneiden.", "Pfannkuchen in Butter backen, Bananenscheiben drauflegen.", "Mit Honig beträufeln und servieren."] },
+  { meal: "Hähnchensuppe mit Reisnudeln", description: "Leichte Hähnchensuppe mit asiatischen Reisnudeln und Ingwer.", ingredients: ["400g Hähnchenbrustfilet", "150g Reisnudeln", "20g Ingwer", "2 Karotten", "3 Frühlingszwiebeln", "2 EL Sojasauce"], steps: ["Hähnchen mit Ingwer in Brühe 20 Min. gar kochen, herausnehmen und zupfen.", "Karotten würfeln, in Brühe weich kochen.", "Reisnudeln einweichen, in Brühe ziehen lassen.", "Mit Hähnchen, Frühlingszwiebeln und Sojasauce abschmecken."] },
+  { meal: "Süßkartoffelsuppe mit Kokosmilch", description: "Cremige Süßkartoffelsuppe mit Kokosmilch und Ingwer.", ingredients: ["600g Süßkartoffeln", "400ml Kokosmilch", "20g Ingwer", "2 Karotten", "2 Scheiben Brot", "Koriander"], steps: ["Süßkartoffeln und Karotten würfeln, mit Ingwer in Brühe 20 Min. weich kochen.", "Kokosmilch zugeben, alles fein pürieren.", "Mit Salz und Limette abschmecken.", "Mit frischem Koriander und Brot servieren."] },
+  { meal: "Hähnchenwraps mit Gemüse", description: "Weiche Tortilla-Wraps mit gebratenem Hähnchen und buntem Gemüse.", ingredients: ["4 Tortillas", "400g Hähnchenbrustfilet", "2 Paprika", "1 Gurke", "150g Sauerrahm", "100g Salat"], steps: ["Hähnchen würzen und in Streifen braten.", "Paprika in Streifen schneiden, kurz anbraten.", "Gurke und Salat waschen und schneiden.", "Tortilla erwärmen, mit Sauerrahm bestreichen, befüllen und einrollen."] },
+  { meal: "Sternchen-Nudeln in Tomatensuppe", description: "Klassische Tomatensuppe mit Sternchennudeln – ein Kinderliebling.", ingredients: ["100g Sternchennudeln", "400g Tomaten", "600ml Brühe", "1 Zwiebel", "Basilikum", "60g Parmesan"], steps: ["Zwiebeln andünsten, Tomaten zugeben und 15 Min. köcheln.", "Pürieren und durch ein Sieb streichen.", "Brühe zugeben, aufkochen, Sternchennudeln 5 Min. garen.", "Mit Basilikum und Parmesan servieren."] },
+  { meal: "Spinatnudeln mit Butter & Parmesan", description: "Grüne Spinatnudeln einfach mit Butter, Parmesan und Muskat.", ingredients: ["300g Spinatnudeln", "50g Butter", "80g Parmesan", "Muskat", "Salz"], steps: ["Reichlich Salzwasser zum Kochen bringen.", "Spinatnudeln al dente kochen.", "Butter in der Pfanne schmelzen.", "Nudeln abgießen, in Butter schwenken, mit Muskat und Parmesan servieren."] },
+  { meal: "Grüne Bohnen mit Speck & Kartoffeln", description: "Klassisches Gemüsegericht mit grünen Bohnen, Speck und Kartoffeln.", ingredients: ["500g Grüne Bohnen", "100g Speck", "600g Kartoffeln", "40g Butter", "2 Zwiebeln", "Bohnenkraut"], steps: ["Kartoffeln kochen.", "Grüne Bohnen putzen und in Salzwasser 10 Min. kochen.", "Speck und Zwiebeln in Butter anbraten.", "Bohnen und Kartoffeln zugeben, mit Bohnenkraut würzen und durchschwenken."] },
+  { meal: "Zucchini-Puffer mit Schmand", description: "Knusprige Zucchini-Puffer mit kühlem Schmand und Schnittlauch.", ingredients: ["3 Zucchini", "3 Eier", "60g Mehl", "200g Schmand", "Schnittlauch", "80g Käse"], steps: ["Zucchini reiben, salzen, 10 Min. ziehen lassen und ausdrücken.", "Mit Ei, Mehl und Käse zu einem Teig verrühren.", "Puffer in Öl von beiden Seiten goldbraun braten.", "Mit Schmand und Schnittlauch servieren."] },
+  { meal: "Kinderpizza mit Gemüse", description: "Einfache Pizzen mit Tomatensauce, Käse und buntem Gemüse.", ingredients: ["1 Pizzateig", "100g Tomatenmark", "150g Käse", "1 Paprika", "80g Mais", "50g Oliven"], steps: ["Backofen auf 220 °C vorheizen.", "Teig ausrollen, Tomatenmark aufstreichen.", "Gemüse und Käse verteilen.", "10–12 Min. backen bis der Käse schmelzt."] },
+  { meal: "Reissalat mit Hähnchen & Erbsen", description: "Leichter Reissalat mit gebratenem Hähnchen, Erbsen und Mayonnaise.", ingredients: ["200g Langkornreis", "300g Hähnchenbrustfilet", "150g Erbsen", "2 Karotten", "80g Mayonnaise", "1 Gurke"], steps: ["Reis kochen und abkühlen lassen.", "Hähnchen würzen, braten und in Stücke schneiden.", "Erbsen blanchieren, Karotten und Gurke würfeln.", "Alles mit Mayonnaise, Salz und Pfeffer vermischen."] },
+];
+
+
+// ── Mengen-Parser & Einkaufslisten-Aggregation ─────────────────────────────
+const PACK_SIZES = {
+  "hackfleisch": { size: 500, unit: "g", label: "500g-Pack" },
+  "rinderhack": { size: 500, unit: "g", label: "500g-Pack" },
+  "lachs": { size: 200, unit: "g", label: "200g-Port." },
+  "lachsfilet": { size: 200, unit: "g", label: "200g-Port." },
+  "hähnchenbrustfilet": { size: 400, unit: "g", label: "400g-Pack" },
+  "hähnchenbrust": { size: 400, unit: "g", label: "400g-Pack" },
+  "schweinefilet": { size: 400, unit: "g", label: "400g-Pack" },
+  "rinderfilet": { size: 300, unit: "g", label: "300g-Pack" },
+  "sahne": { size: 200, unit: "ml", label: "200ml-Becher" },
+  "milch": { size: 1000, unit: "ml", label: "1L-Pack" },
+  "butter": { size: 250, unit: "g", label: "250g-Pack" },
+  "mehl": { size: 1000, unit: "g", label: "1kg-Pack" },
+  "nudeln": { size: 500, unit: "g", label: "500g-Pack" },
+  "spaghetti": { size: 500, unit: "g", label: "500g-Pack" },
+  "penne": { size: 500, unit: "g", label: "500g-Pack" },
+  "tagliatelle": { size: 250, unit: "g", label: "250g-Pack" },
+  "linguine": { size: 500, unit: "g", label: "500g-Pack" },
+  "reis": { size: 1000, unit: "g", label: "1kg-Pack" },
+  "basmatireis": { size: 1000, unit: "g", label: "1kg-Pack" },
+  "jasminreis": { size: 1000, unit: "g", label: "1kg-Pack" },
+  "risottoreis": { size: 500, unit: "g", label: "500g-Pack" },
+  "kartoffeln": { size: 1500, unit: "g", label: "1,5kg-Netz" },
+  "süßkartoffeln": { size: 500, unit: "g", label: "500g-Netz" },
+  "mozzarella": { size: 125, unit: "g", label: "125g-Kugel" },
+  "parmesan": { size: 100, unit: "g", label: "100g-Stück" },
+  "kokosmilch": { size: 400, unit: "ml", label: "400ml-Dose" },
+  "tomaten": { size: 400, unit: "g", label: "400g-Dose" },
+  "kichererbsen": { size: 400, unit: "g", label: "400g-Dose" },
+  "bohnen": { size: 400, unit: "g", label: "400g-Dose" },
+};
+
+function parseIngredient(str) {
+  const s = str.trim();
+  const m = s.match(/^(\d+(?:[.,]\d+)?)\s*(g|kg|ml|l|cl)\s+(.+)$/i);
+  if (m) {
+    let num = parseFloat(m[1].replace(",", "."));
+    let unit = m[2].toLowerCase();
+    if (unit === "kg") { num *= 1000; unit = "g"; }
+    if (unit === "l")  { num *= 1000; unit = "ml"; }
+    return { num, unit, name: m[3].trim() };
+  }
+  const m2 = s.match(/^(\d+)\s+(.+)$/);
+  if (m2) return { num: parseInt(m2[1]), unit: "Stk.", name: m2[2].trim() };
+  return { num: null, unit: null, name: s };
+}
+
+function aggregateShoppingList(plan) {
+  const map = {};
+  Object.values(plan).forEach((day) => {
+    (day.ingredients || []).forEach((ing) => {
+      const { num, unit, name } = parseIngredient(ing);
+      const key = name.toLowerCase().replace(/[^a-zäöüß]/g, "");
+      if (!map[key]) map[key] = { name, entries: [] };
+      map[key].entries.push({ num, unit });
+    });
+  });
+
+  return Object.values(map)
+    .sort((a, b) => a.name.localeCompare(b.name, "de"))
+    .map(({ name, entries }) => {
+      const withNum = entries.filter((e) => e.num !== null);
+      const noNum = entries.filter((e) => e.num === null);
+      // group by unit and sum
+      const byUnit = {};
+      withNum.forEach(({ num, unit }) => {
+        const u = unit || "Stk.";
+        byUnit[u] = (byUnit[u] || 0) + num;
+      });
+      const totalStr = Object.entries(byUnit)
+        .map(([u, n]) => {
+          const display = n >= 1000 && u === "g" ? (n / 1000).toFixed(1).replace(".", ",") + "kg"
+            : n >= 1000 && u === "ml" ? (n / 1000).toFixed(1).replace(".", ",") + "l"
+            : (Number.isInteger(n) ? n : n.toFixed(0)) + (u === "Stk." ? "" : u);
+          return display;
+        })
+        .join(" + ");
+
+      // pack hint
+      let packHint = "";
+      const nameKey = name.toLowerCase().replace(/[^a-zäöüß]/g, "");
+      const pack = PACK_SIZES[nameKey];
+      if (pack && byUnit[pack.unit]) {
+        const total = byUnit[pack.unit];
+        const packs = Math.ceil(total / pack.size);
+        if (packs > 0) packHint = packs + "× " + pack.label;
+      }
+
+      const count = entries.length;
+      const suffix = count > 1 ? " (" + count + "× diese Woche)" : "";
+
+      return { name, totalStr, packHint, suffix, hasAmount: withNum.length > 0 };
+    });
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function buildPlan(modes, adult, family) {
+  const ak = DAYS.filter((d) => !modes[d.key]).map((d) => d.key);
+  const fk = DAYS.filter((d) => modes[d.key]).map((d) => d.key);
+  const sa = shuffle(adult); const sf = shuffle(family);
+  const obj = {};
+  ak.forEach((k, i) => { obj[k] = { key: k, ...sa[i % sa.length] }; });
+  fk.forEach((k, i) => { obj[k] = { key: k, ...sf[i % sf.length] }; });
+  return obj;
+}
+
+function pickReplacement(isFamily, used, adult, family) {
+  const pool = isFamily ? family : adult;
+  const avail = pool.filter((m) => !used.includes(m.meal));
+  const src = avail.length > 0 ? avail : pool;
+  return src[Math.floor(Math.random() * src.length)];
+}
+
+const STYLES = `
+  @import url("https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=Outfit:wght@300;400;500;600&display=swap");
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  .mp { font-family: "Outfit", sans-serif; background: #FAF6EF; min-height: 100vh; padding: 28px 16px 60px; color: #1C1410; }
+  .mp-inner { max-width: 820px; margin: 0 auto; }
+  .mp-header { text-align: center; margin-bottom: 28px; }
+  .mp-header h1 { font-family: "Playfair Display", serif; font-size: clamp(1.8rem, 5vw, 2.8rem); font-weight: 700; line-height: 1.1; }
+  .mp-header h1 em { color: #C1440E; font-style: normal; }
+  .mp-header p { color: #9E8E82; font-size: 0.82rem; margin-top: 5px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .mp-tabs { display: flex; gap: 3px; background: #EDE8DF; border-radius: 12px; padding: 4px; width: fit-content; margin: 0 auto 24px; flex-wrap: wrap; justify-content: center; }
+  .mp-tab { padding: 6px 14px; border-radius: 9px; border: none; cursor: pointer; font-family: "Outfit", sans-serif; font-size: 0.82rem; font-weight: 500; background: transparent; color: #9E8E82; transition: all 0.15s; white-space: nowrap; }
+  .mp-tab.active { background: #fff; color: #1C1410; box-shadow: 0 1px 6px rgba(0,0,0,0.09); }
+  .mp-gen { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 auto 28px; padding: 12px 32px; background: #C1440E; color: white; border: none; border-radius: 50px; font-family: "Outfit", sans-serif; font-size: 0.92rem; font-weight: 600; cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 14px rgba(193,68,14,0.25); }
+  .mp-gen:hover { background: #A33A0B; transform: translateY(-1px); }
+  .mp-days { display: flex; flex-direction: column; gap: 8px; }
+  .mp-card { background: white; border-radius: 13px; padding: 14px 16px; display: flex; align-items: center; gap: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); border: 1px solid #EDE8DF; }
+  .mp-card.fam { background: #FFF8F3; border-color: #EFD9C8; }
+  .mp-dlabel { width: 36px; text-align: center; flex-shrink: 0; }
+  .mp-dabbr { font-size: 0.65rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #B0A096; }
+  .mp-dbadge { display: inline-block; margin-top: 4px; font-size: 0.5rem; padding: 2px 5px; border-radius: 5px; background: #3A6B8A; color: white; font-weight: 700; }
+  .mp-dbadge.fam { background: #4A7C59; }
+  .mp-dcontent { flex: 1; min-width: 0; cursor: pointer; }
+  .mp-mname { font-family: "Playfair Display", serif; font-size: 1rem; font-weight: 700; color: #1C1410; line-height: 1.2; }
+  .mp-mhint { font-size: 0.68rem; color: #B8ADA5; margin-top: 2px; }
+  .mp-mdesc { font-size: 0.75rem; color: #8A7A70; margin-top: 2px; line-height: 1.4; }
+  .mp-tags { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 3px; }
+  .mp-tag { font-size: 0.64rem; padding: 2px 7px; background: #F0EBE4; border-radius: 20px; color: #5E4E44; }
+  .mp-card.fam .mp-tag { background: #EEE0D4; }
+  .mp-actions { display: flex; gap: 5px; flex-shrink: 0; align-items: center; }
+  .mp-btn { background: none; border: 1px solid #DDD6CE; border-radius: 7px; padding: 6px 9px; cursor: pointer; font-size: 0.85rem; line-height: 1; transition: all 0.15s; color: #8A7A70; font-family: "Outfit", sans-serif; white-space: nowrap; }
+  .mp-btn:hover { background: #F5EFE7; color: #C1440E; border-color: #C1440E; }
+  .mp-btn.mode { font-size: 0.64rem; font-weight: 600; padding: 4px 8px; }
+  .mp-btn.mode.fam { border-color: #B8D4BF; color: #4A7C59; background: #F0FAF3; }
+  .mp-btn.mode.fam:hover { background: #DCF0E3; border-color: #4A7C59; }
+  .mp-shop { background: white; border-radius: 14px; padding: 22px; border: 1px solid #EDE8DF; }
+  .mp-shop-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+  .mp-shop-title { font-family: "Playfair Display", serif; font-size: 1.3rem; font-weight: 700; }
+  .mp-copy { padding: 7px 18px; background: #C1440E; color: white; border: none; border-radius: 8px; font-family: "Outfit", sans-serif; font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+  .mp-copy:hover { background: #A33A0B; }
+  .mp-copy.ok { background: #4A7C59; }
+  .mp-sgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; }
+  .mp-sitem { display: flex; align-items: center; gap: 7px; padding: 5px 0; font-size: 0.85rem; color: #2E2018; border-bottom: 1px solid #F5F0EA; }
+  .mp-sdot { width: 5px; height: 5px; border-radius: 50%; background: #C1440E; flex-shrink: 0; }
+  .mp-hint { margin-top: 16px; padding: 10px 14px; background: #F5F0EA; border-radius: 10px; font-size: 0.76rem; color: #7A6A5E; line-height: 1.6; }
+  .mp-hint strong { color: #1C1410; }
+  .mp-zero { text-align: center; padding: 50px 20px; color: #C8BDB5; }
+  .mp-zero-icon { font-size: 3rem; margin-bottom: 12px; }
+  .mp-zero p { font-size: 0.88rem; line-height: 1.6; }
+  .rv-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 8px; }
+  .rv-title { font-family: "Playfair Display", serif; font-size: 1.3rem; font-weight: 700; }
+  .rv-count { font-size: 0.78rem; color: #9E8E82; }
+  .rv-subtabs { display: flex; gap: 3px; background: #EDE8DF; border-radius: 10px; padding: 3px; width: fit-content; margin-bottom: 16px; }
+  .rv-stab { padding: 5px 14px; border-radius: 8px; border: none; cursor: pointer; font-family: "Outfit", sans-serif; font-size: 0.8rem; font-weight: 500; background: transparent; color: #9E8E82; transition: all 0.15s; }
+  .rv-stab.active { background: white; color: #1C1410; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+  .rv-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 20px; max-height: 400px; overflow-y: auto; }
+  .rv-item { background: white; border: 1px solid #EDE8DF; border-radius: 11px; padding: 12px 14px; display: flex; align-items: flex-start; gap: 10px; }
+  .rv-item.fam { background: #FFF8F3; border-color: #EFD9C8; }
+  .rv-item-content { flex: 1; min-width: 0; }
+  .rv-item-name { font-size: 0.9rem; font-weight: 600; color: #1C1410; }
+  .rv-item-desc { font-size: 0.75rem; color: #8A7A70; margin-top: 2px; }
+  .rv-item-tags { margin-top: 5px; display: flex; flex-wrap: wrap; gap: 3px; }
+  .rv-actions { display: flex; gap: 5px; flex-shrink: 0; }
+  .rv-delete { background: none; border: 1px solid #EDD0CA; border-radius: 7px; padding: 5px 8px; cursor: pointer; color: #C1440E; font-size: 0.8rem; transition: all 0.15s; }
+  .rv-delete:hover { background: #FFF0ED; }
+  .rv-view { background: none; border: 1px solid #DDD6CE; border-radius: 7px; padding: 5px 8px; cursor: pointer; color: #8A7A70; font-size: 0.8rem; transition: all 0.15s; }
+  .rv-view:hover { background: #F5EFE7; color: #C1440E; border-color: #C1440E; }
+  .rv-add-form { background: white; border: 1px solid #EDE8DF; border-radius: 13px; padding: 18px; }
+  .rv-add-title { font-weight: 600; font-size: 0.9rem; margin-bottom: 12px; color: #1C1410; }
+  .rv-field { margin-bottom: 10px; }
+  .rv-label { font-size: 0.72rem; font-weight: 600; color: #7A6A5E; margin-bottom: 4px; display: block; letter-spacing: 0.04em; text-transform: uppercase; }
+  .rv-input { width: 100%; padding: 8px 12px; border: 1px solid #DDD6CE; border-radius: 8px; font-family: "Outfit", sans-serif; font-size: 0.85rem; color: #1C1410; background: #FDFAF6; outline: none; transition: border 0.15s; }
+  .rv-input:focus { border-color: #C1440E; }
+  .rv-textarea { width: 100%; padding: 8px 12px; border: 1px solid #DDD6CE; border-radius: 8px; font-family: "Outfit", sans-serif; font-size: 0.85rem; color: #1C1410; background: #FDFAF6; outline: none; transition: border 0.15s; resize: vertical; min-height: 80px; }
+  .rv-textarea:focus { border-color: #C1440E; }
+  .rv-add-btn { padding: 9px 22px; background: #C1440E; color: white; border: none; border-radius: 8px; font-family: "Outfit", sans-serif; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+  .rv-add-btn:hover { background: #A33A0B; }
+  .rv-add-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .rv-success { color: #4A7C59; font-size: 0.8rem; margin-top: 8px; }
+  /* Modal */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(28,20,16,0.55); z-index: 100; display: flex; align-items: flex-end; justify-content: center; padding: 0; }
+  .modal-box { background: #FAF6EF; border-radius: 20px 20px 0 0; width: 100%; max-width: 600px; max-height: 88vh; overflow-y: auto; padding: 24px 20px 40px; }
+  .modal-handle { width: 36px; height: 4px; background: #DDD6CE; border-radius: 2px; margin: 0 auto 18px; }
+  .modal-title { font-family: "Playfair Display", serif; font-size: 1.4rem; font-weight: 700; line-height: 1.2; margin-bottom: 6px; }
+  .modal-desc { font-size: 0.82rem; color: #8A7A70; margin-bottom: 18px; line-height: 1.5; }
+  .modal-section { margin-bottom: 18px; }
+  .modal-section-title { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #B0A096; margin-bottom: 10px; }
+  .modal-ingredients { display: flex; flex-wrap: wrap; gap: 5px; }
+  .modal-step { display: flex; gap: 10px; margin-bottom: 10px; }
+  .modal-step-num { width: 22px; height: 22px; border-radius: 50%; background: #C1440E; color: white; font-size: 0.7rem; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+  .modal-step-text { font-size: 0.88rem; color: #2E2018; line-height: 1.55; }
+  .modal-close { width: 100%; padding: 12px; background: #1C1410; color: white; border: none; border-radius: 10px; font-family: "Outfit", sans-serif; font-size: 0.9rem; font-weight: 600; cursor: pointer; margin-top: 8px; }
+  @media (max-width: 520px) { .mp-sgrid { grid-template-columns: 1fr; } .mp-gen { width: 100%; } }
+`;
+
+function MealPlanner() {
+  const [adultMeals, setAdultMeals] = React.useState(DEFAULT_ADULT);
+  const [familyMeals, setFamilyMeals] = React.useState(DEFAULT_FAMILY);
+  const [plan, setPlan] = React.useState({});
+  const [modes, setModes] = React.useState({ ...DEFAULT_MODES });
+  const [view, setView] = React.useState("plan");
+  const [rvTab, setRvTab] = React.useState("adult");
+  const [copied, setCopied] = React.useState(false);
+  const [newMeal, setNewMeal] = React.useState({ meal: "", description: "", ingredients: "", steps: "" });
+  const [addedMsg, setAddedMsg] = React.useState("");
+  const [detailMeal, setDetailMeal] = React.useState(null);
+  const [loaded, setLoaded] = React.useState(false);
+  const [shareCode, setShareCode] = React.useState("");
+  const [importCode, setImportCode] = React.useState("");
+  const [shareMsg, setShareMsg] = React.useState("");
+  const [showImport, setShowImport] = React.useState(false);
+
+  React.useEffect(() => {
+    const el = document.createElement("style");
+    el.textContent = STYLES;
+    document.head.appendChild(el);
+    return () => document.head.removeChild(el);
+  }, []);
+
+  React.useEffect(() => {
+    try {
+      const a = localStorage.getItem("mp-adult");
+      const f = localStorage.getItem("mp-family");
+      if (a) setAdultMeals(JSON.parse(a));
+      if (f) setFamilyMeals(JSON.parse(f));
+    } catch (e) {}
+    setLoaded(true);
+  }, []);
+
+  React.useEffect(() => {
+    if (!loaded) return;
+    try { localStorage.setItem("mp-adult", JSON.stringify(adultMeals)); } catch(e) {}
+  }, [adultMeals, loaded]);
+
+  React.useEffect(() => {
+    if (!loaded) return;
+    try { localStorage.setItem("mp-family", JSON.stringify(familyMeals)); } catch(e) {}
+  }, [familyMeals, loaded]);
+
+  function generateFullPlan() { setPlan(buildPlan(modes, adultMeals, familyMeals)); }
+
+  function replaceMeal(dayKey, isFamily) {
+    const used = Object.values(plan).map((d) => d.meal);
+    const m = pickReplacement(isFamily, used, adultMeals, familyMeals);
+    setPlan((prev) => ({ ...prev, [dayKey]: { key: dayKey, ...m } }));
+  }
+
+  function toggleMode(dayKey) {
+    const newIsFamily = !modes[dayKey];
+    setModes((prev) => ({ ...prev, [dayKey]: newIsFamily }));
+    if (plan[dayKey]) {
+      const used = Object.values(plan).filter((d) => d.key !== dayKey).map((d) => d.meal);
+      const m = pickReplacement(newIsFamily, used, adultMeals, familyMeals);
+      setPlan((prev) => ({ ...prev, [dayKey]: { key: dayKey, ...m } }));
+    }
+  }
+
+  function deleteMeal(isFam, name) {
+    if (isFam) setFamilyMeals((p) => p.filter((m) => m.meal !== name));
+    else setAdultMeals((p) => p.filter((m) => m.meal !== name));
+  }
+
+  function addMeal(isFam) {
+    if (!newMeal.meal.trim()) return;
+    const entry = {
+      meal: newMeal.meal.trim(),
+      description: newMeal.description.trim() || "Selbst hinzugefügtes Gericht.",
+      ingredients: newMeal.ingredients.split(",").map((s) => s.trim()).filter(Boolean),
+      steps: newMeal.steps.split("\n").map((s) => s.trim()).filter(Boolean),
+    };
+    if (isFam) setFamilyMeals((p) => [...p, entry]);
+    else setAdultMeals((p) => [...p, entry]);
+    setNewMeal({ meal: "", description: "", ingredients: "", steps: "" });
+    setAddedMsg('"' + entry.meal + '" hinzugefügt!');
+    setTimeout(() => setAddedMsg(""), 2500);
+  }
+
+  function exportPlan() {
+    const data = { plan, modes, v: 1 };
+    const code = btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+    navigator.clipboard.writeText(code);
+    setShareMsg("Code kopiert! Jetzt per WhatsApp oder Nachricht teilen.");
+    setTimeout(() => setShareMsg(""), 4000);
+  }
+
+  function importPlan() {
+    try {
+      const data = JSON.parse(decodeURIComponent(escape(atob(importCode.trim()))));
+      if (data.plan) setPlan(data.plan);
+      if (data.modes) setModes(data.modes);
+      setImportCode("");
+      setShowImport(false);
+      setShareMsg("Plan erfolgreich importiert!");
+      setView("plan");
+      setTimeout(() => setShareMsg(""), 3000);
+    } catch (e) {
+      setShareMsg("Ungültiger Code – bitte nochmal prüfen.");
+      setTimeout(() => setShareMsg(""), 3000);
+    }
+  }
+
+  function copyList() {
+  function copyList() {
+    const items = aggregateShoppingList(plan);
+    const lines = items.map((i) => {
+      let line = i.name;
+      if (i.totalStr) line = i.totalStr + " " + i.name;
+      if (i.packHint) line += "  →  " + i.packHint;
+      return line;
+    });
+    navigator.clipboard.writeText(lines.join("\n"));
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
+  }
+
+  const hasPlan = Object.keys(plan).length >= 7;
+  const isFamTab = rvTab === "family";
+  const pool = isFamTab ? familyMeals : adultMeals;
+
+  return (
+    <div className="mp">
+      <div className="mp-inner">
+        <div className="mp-header">
+          <h1>Unser Wochen<em>plan</em></h1>
+          <p>Mittagessen · Mo – So</p>
+        </div>
+
+        <div className="mp-tabs">
+          <button className={"mp-tab" + (view === "plan" ? " active" : "")} onClick={() => setView("plan")}>📅 Wochenplan</button>
+          <button className={"mp-tab" + (view === "shopping" ? " active" : "")} onClick={() => setView("shopping")}>🛒 Einkaufsliste</button>
+          <button className={"mp-tab" + (view === "recipes" ? " active" : "")} onClick={() => setView("recipes")}>📖 Rezepte</button>
+        </div>
+
+        {view === "plan" && (
+          <div>
+            <button className="mp-gen" onClick={generateFullPlan}>
+              {hasPlan ? "↺ Neuen Plan erstellen" : "✨ Wochenplan erstellen"}
+            </button>
+            {!hasPlan ? (
+              <div className="mp-zero">
+                <div className="mp-zero-icon">🍽️</div>
+                <p>Klick auf den Button oben,<br />um deinen Wochenplan zu erstellen.</p>
+              </div>
+            ) : (
+              <div className="mp-days">
+                {DAYS.map((day) => {
+                  const isFamily = modes[day.key];
+                  const isOverridden = isFamily !== day.defaultFamily;
+                  const meal = plan[day.key];
+                  return (
+                    <div key={day.key} className={"mp-card" + (isFamily ? " fam" : "")}>
+                      <div className="mp-dlabel">
+                        <div className="mp-dabbr">{day.label.slice(0, 2)}</div>
+                        <div className={"mp-dbadge" + (isFamily ? " fam" : "")}>{isFamily ? "Fam." : "2 Erw."}</div>
+                      </div>
+                      <div className="mp-dcontent" onClick={() => meal && setDetailMeal(meal)}>
+                        {meal && <>
+                          <div className="mp-mname">{meal.meal}</div>
+                          <div className="mp-mhint">Tippen für Rezept →</div>
+                          <div className="mp-tags">
+                            {(meal.ingredients || []).slice(0, 4).map((ing, i) => (
+                              <span key={i} className="mp-tag">{ing}</span>
+                            ))}
+                          </div>
+                        </>}
+                      </div>
+                      <div className="mp-actions">
+                        <button className={"mp-btn mode" + (isFamily ? " fam" : "")} onClick={() => toggleMode(day.key)}>
+                          {isOverridden ? "⚡ " : ""}{isFamily ? "👨‍👩‍👧" : "👤"}
+                        </button>
+                        {meal && <button className="mp-btn" onClick={() => replaceMeal(day.key, isFamily)}>↺</button>}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {view === "plan" && hasPlan && (
+          <div style={{marginTop:16,background:"white",borderRadius:14,padding:"14px 16px",border:"1px solid #EDE8DF"}}>
+            <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+              <span style={{fontSize:"0.8rem",fontWeight:600,color:"#7A6A5E"}}>&#128228; Plan teilen</span>
+              <div style={{display:"flex",gap:6}}>
+                <button className="mp-btn" style={{fontSize:"0.72rem",padding:"5px 10px"}} onClick={exportPlan}>Code kopieren</button>
+                <button className="mp-btn" style={{fontSize:"0.72rem",padding:"5px 10px"}} onClick={() => setShowImport((p) => !p)}>
+                  {showImport ? "Abbrechen" : "Code einlesen"}
+                </button>
+              </div>
+            </div>
+            {showImport && (
+              <div style={{display:"flex",gap:6,marginTop:10}}>
+                <input
+                  style={{flex:1,padding:"7px 10px",border:"1px solid #DDD6CE",borderRadius:8,fontFamily:"Outfit,sans-serif",fontSize:"0.8rem",background:"#FDFAF6",outline:"none"}}
+                  placeholder="Code hier einfuegen..."
+                  value={importCode}
+                  onChange={(e) => setImportCode(e.target.value)}
+                />
+                <button style={{padding:"7px 14px",background:"#C1440E",color:"white",border:"none",borderRadius:8,fontFamily:"Outfit,sans-serif",fontSize:"0.78rem",fontWeight:600,cursor:"pointer"}} onClick={importPlan}>
+                  Importieren
+                </button>
+              </div>
+            )}
+            {shareMsg && <div style={{marginTop:8,fontSize:"0.76rem",color:"#4A7C59",fontWeight:500}}>Erledigt: {shareMsg}</div>}
+          </div>
+        )}
+
+        {view === "shopping" && (
+          <div className="mp-shop">
+            {!hasPlan ? (
+              <div className="mp-zero" style={{padding:"30px 0"}}>
+                <p>Bitte zuerst einen Wochenplan erstellen.</p>
+              </div>
+            ) : <>
+              <div className="mp-shop-head">
+                <div className="mp-shop-title">Einkaufsliste</div>
+                <button className={"mp-copy" + (copied ? " ok" : "")} onClick={copyList}>
+                  {copied ? "✓ Kopiert!" : "📋 Kopieren"}
+                </button>
+              </div>
+              <div style={{display:"flex","flexDirection":"column",gap:2}}>
+                {aggregateShoppingList(plan).map((item, i) => (
+                  <div key={i} className="mp-sitem" style={{flexDirection:"column",alignItems:"flex-start",padding:"7px 0",gap:2}}>
+                    <div style={{display:"flex",alignItems:"center",gap:8,width:"100%"}}>
+                      <span className="mp-sdot" style={{marginTop:2,flexShrink:0}} />
+                      <span style={{flex:1}}>
+                        {item.totalStr && <span style={{fontWeight:600,color:"#1C1410"}}>{item.totalStr} </span>}
+                        <span>{item.name}</span>
+                        {item.suffix && <span style={{fontSize:"0.7rem",color:"#B0A096"}}>{item.suffix}</span>}
+                      </span>
+                      {item.packHint && (
+                        <span style={{fontSize:"0.7rem",background:"#EDF4F0",color:"#4A7C59",borderRadius:5,padding:"2px 7px",fontWeight:600,whiteSpace:"nowrap"}}>
+                          {item.packHint}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="mp-hint">
+                <strong>In Bring importieren:</strong> Kopieren → Bring-App → Menü → Liste importieren → Einfügen.
+              </div>
+            </>}
+          </div>
+        )}
+
+        {view === "recipes" && (
+          <div>
+            <div className="rv-head">
+              <div className="rv-title">Rezepte verwalten</div>
+              <div className="rv-count">{adultMeals.length} Erw. · {familyMeals.length} Fam.</div>
+            </div>
+            <div className="rv-subtabs">
+              <button className={"rv-stab" + (rvTab === "adult" ? " active" : "")} onClick={() => setRvTab("adult")}>
+                👤 Erwachsene ({adultMeals.length})
+              </button>
+              <button className={"rv-stab" + (rvTab === "family" ? " active" : "")} onClick={() => setRvTab("family")}>
+                👨‍👩‍👧 Familie ({familyMeals.length})
+              </button>
+            </div>
+            <div className="rv-list">
+              {pool.map((m, i) => (
+                <div key={i} className={"rv-item" + (isFamTab ? " fam" : "")}>
+                  <div className="rv-item-content">
+                    <div className="rv-item-name">{m.meal}</div>
+                    <div className="rv-item-desc">{m.description}</div>
+                    <div className="rv-item-tags">
+                      {(m.ingredients || []).slice(0, 4).map((ing, j) => (
+                        <span key={j} className="mp-tag">{ing}</span>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="rv-actions">
+                    <button className="rv-view" onClick={() => setDetailMeal(m)} title="Rezept anzeigen">📋</button>
+                    <button className="rv-delete" onClick={() => deleteMeal(isFamTab, m.meal)} title="Löschen">🗑</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="rv-add-form">
+              <div className="rv-add-title">+ Neues Rezept ({isFamTab ? "Familie" : "Erwachsene"})</div>
+              <div className="rv-field">
+                <label className="rv-label">Gerichtname *</label>
+                <input className="rv-input" placeholder="z.B. Lachs mit Spinat" value={newMeal.meal}
+                  onChange={(e) => setNewMeal((p) => ({ ...p, meal: e.target.value }))} />
+              </div>
+              <div className="rv-field">
+                <label className="rv-label">Beschreibung</label>
+                <input className="rv-input" placeholder="Ein kurzer Satz" value={newMeal.description}
+                  onChange={(e) => setNewMeal((p) => ({ ...p, description: e.target.value }))} />
+              </div>
+              <div className="rv-field">
+                <label className="rv-label">Zutaten (kommagetrennt)</label>
+                <input className="rv-input" placeholder="Lachs, Spinat, Butter, Zitrone" value={newMeal.ingredients}
+                  onChange={(e) => setNewMeal((p) => ({ ...p, ingredients: e.target.value }))} />
+              </div>
+              <div className="rv-field">
+                <label className="rv-label">Zubereitung (jeder Schritt eine neue Zeile)</label>
+                <textarea className="rv-textarea" placeholder={"Kartoffeln kochen und stampfen.\nLachs in Butter braten.\nAlles anrichten."} value={newMeal.steps}
+                  onChange={(e) => setNewMeal((p) => ({ ...p, steps: e.target.value }))} />
+              </div>
+              <button className="rv-add-btn" onClick={() => addMeal(isFamTab)} disabled={!newMeal.meal.trim()}>
+                Hinzufügen
+              </button>
+              {addedMsg && <div className="rv-success">✓ {addedMsg}</div>}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {detailMeal && (
+        <div className="modal-overlay" onClick={() => setDetailMeal(null)}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-handle" />
+            <div className="modal-title">{detailMeal.meal}</div>
+            <div className="modal-desc">{detailMeal.description}</div>
+            <div className="modal-section">
+              <div className="modal-section-title">Zutaten</div>
+              <div className="modal-ingredients">
+                {(detailMeal.ingredients || []).map((ing, i) => (
+                  <span key={i} className="mp-tag" style={{fontSize:"0.82rem",padding:"4px 10px"}}>{ing}</span>
+                ))}
+              </div>
+            </div>
+            {(detailMeal.steps || []).length > 0 && (
+              <div className="modal-section">
+                <div className="modal-section-title">Zubereitung</div>
+                {detailMeal.steps.map((step, i) => (
+                  <div key={i} className="modal-step">
+                    <div className="modal-step-num">{i + 1}</div>
+                    <div className="modal-step-text">{step}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+            <button className="modal-close" onClick={() => setDetailMeal(null)}>Schließen</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<MealPlanner />);
+  </script>
+</body>
+</html>
